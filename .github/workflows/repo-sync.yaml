@@ -45,12 +45,12 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.TARGET_BRANCH }}
 
       - name: Sync met '${{ env.SOURCE_REPO_PATH }}@${{ env.SOURCE_BRANCH || 'default' }}' naar '${{ env.TARGET_BRANCH || 'default' }}'
-        uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # version 2.6.0
+        uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
         with:
           source_gh_token: ${{ secrets.GITHUB_TOKEN }}
           source_repo_path: ${{ env.SOURCE_REPO_PATH }}
