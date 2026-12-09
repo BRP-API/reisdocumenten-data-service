@@ -23,7 +23,7 @@ on:
           - app
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '24'
   DOTNET_SOLUTION_FILE_PATH: src/ReisdocumentenDataService.sln
   INFRA_PROJECT_PATH: ./src/Brp.Shared.Infrastructure
   APP_PROJECT_PATH: ./src/Reisdocumenten.Data.Service
