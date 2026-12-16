@@ -14,7 +14,6 @@ using Serilog;
 using Serilog.Enrichers.Sensitive;
 using Serilog.Events;
 using Serilog.Exceptions;
-using System.Text;
 
 namespace Brp.Shared.Infrastructure.Logging;
 
@@ -38,18 +37,17 @@ public static class SerilogHelpers
     /// 
     /// Voeg de aanroep 'builder.Services.AddHttpContextAccessor();' toe vóór de aanroep van 'SetupSerilog' zodat de HttpContext instance kan worden uitgelezen voor het genereren van de request log
     /// 
-    /// Afhankelijk van settings worden log regels weggeschreven naar de volgende log providers/sinks
-    /// - Console als in appSettings.json de LogLevel voor Serilog op Debug is gezet (Serilog:MinimumLevel:Override:Serilog)
-    /// - Seq als in appSettings.json de url naar een Seq server is opgegeven (Seq:ServerUrl)
-    /// - File in Elastic Common Schema formaat als in appSettings.json het pad naar een log bestand is opgegeven (Ecs:Path)
+    /// Log regels worden in Elastic Common Schema formaat naar de console geschreven:
+    /// - een regel met gemaskeerde PII gegevens (log_type: insecure)
+    /// - een regel zonder masking, met request- en response body (log_type: secure)
     /// </summary>
     /// <param name="builder"></param>
-    /// <param name="logger"></param>
+    /// <param name="logger">wordt niet meer gebruikt; behouden zodat bestaande aanroepen blijven compileren</param>
     public static void SetupSerilog(this WebApplicationBuilder builder, Serilog.ILogger logger)
     {
         builder.Logging.ClearProviders();
 
-        builder.Host.UseSerilog(Configure(logger));
+        builder.Host.UseSerilog(Configure());
     }
 
     /// <summary>
@@ -124,7 +122,7 @@ public static class SerilogHelpers
         httpContext.MapToDiagnosticContext(diagnosticContext);
     }
 
-    private static Action<HostBuilderContext, IServiceProvider, LoggerConfiguration> Configure(Serilog.ILogger logger)
+    private static Action<HostBuilderContext, IServiceProvider, LoggerConfiguration> Configure()
     {
         return (context, serviceProvider, config) =>
         {
@@ -136,12 +134,9 @@ public static class SerilogHelpers
                 .Destructure.UsingAttributes(x => x.IgnoreNullProperties = true)
                 .Destructure.JsonNetTypes()
                 .Enrich.FromLogContext()
-                .Enrich.WithExceptionDetails()
-                ;
+                .Enrich.WithExceptionDetails();
 
-            context.ConfigureConsoleLogging(config, logger);
-            context.ConfigureElasticLogging(serviceProvider, config, maskProperties, logger);
-            context.ConfigureSeqLogging(config, logger);
+            ConfigureElasticLogging(serviceProvider, config, maskProperties);
         };
     }
 
@@ -151,50 +146,6 @@ public static class SerilogHelpers
         config.MinimumLevel.Override("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", LogEventLevel.Fatal);
 
         return config;
-    }
-
-    private static bool LogLevelIsDebug(this HostBuilderContext context)
-    {
-        var serilogLogLevel = context.Configuration["Serilog:MinimumLevel:Override:Serilog"];
-
-        return !string.IsNullOrWhiteSpace(serilogLogLevel) && serilogLogLevel == "Debug";
-    }
-
-    private const string ConsoleLogTemplate = "[{Timestamp:HH:mm:ss} {Level}] {SourceContext}{NewLine}{Message:lj}{NewLine}{Exception}{NewLine}";
-
-    private static void ConfigureConsoleLogging(this HostBuilderContext context, LoggerConfiguration config, Serilog.ILogger logger)
-    {
-        var logLevelIsDebug = context.LogLevelIsDebug();
-        if (!context.HostingEnvironment.IsDevelopment() && !logLevelIsDebug)
-        {
-            return;
-        }
-
-        StringBuilder sb = new();
-        if (context.HostingEnvironment.IsDevelopment())
-        {
-            sb.Append("Hosting Environment: Development");
-        }
-        if (logLevelIsDebug)
-        {
-            if (sb.Length > 0) { sb.Append(", "); }
-            sb.Append("Log level: Debug");
-        }
-
-        logger.Information("Enable debug console logging. {Reasons}", sb);
-        config.WriteTo.Console(outputTemplate: ConsoleLogTemplate, theme: Serilog.Sinks.SystemConsole.Themes.AnsiConsoleTheme.Code);
-    }
-
-    private static void ConfigureSeqLogging(this HostBuilderContext context, LoggerConfiguration config, Serilog.ILogger logger)
-    {
-        var seqServerUrl = context.Configuration["Seq:ServerUrl"];
-        if (string.IsNullOrWhiteSpace(seqServerUrl))
-        {
-            return;
-        }
-
-        logger.Information("Enable logging to Seq. Server url: {ServerUrl}", seqServerUrl);
-        config.WriteTo.Seq(serverUrl: seqServerUrl);
     }
 
     private static EcsTextFormatter<EcsDocument> ConfigureLoggingWithEcsTextFormatter(this LoggerConfiguration config, IServiceProvider serviceProvider)
@@ -315,30 +266,9 @@ public static class SerilogHelpers
         }
     }
 
-    private static void ConfigureElasticLogging(this HostBuilderContext context, IServiceProvider serviceProvider, LoggerConfiguration config, IEnumerable<string> maskProperties, Serilog.ILogger logger)
+    private static void ConfigureElasticLogging(IServiceProvider serviceProvider, 
+    LoggerConfiguration config, IEnumerable<string> maskProperties)
     {
-        var ecsPath = context.Configuration["Ecs:Path"];
-        var ecsSecuredPath = context.Configuration["Ecs:SecuredPath"];
-        if (string.IsNullOrWhiteSpace(ecsPath) && string.IsNullOrWhiteSpace(ecsSecuredPath))
-        {
-            logger.Information("No Path & SecuredPath setting provided. No file logging");
-            return;
-        }
-        if (!long.TryParse(context.Configuration["Ecs:FileSizeLimitBytes"], out long fileSizeLimitBytes))
-        {
-            logger.Information("No/Invalid FileSizeLimitBytes provided. Default to 1 GB");
-            fileSizeLimitBytes = 1024 * 1024 * 1024; // 1 GB
-        }
-        if (!int.TryParse(context.Configuration["Ecs:RetainedFileCountLimit"], out int retainedFileCountLimit))
-        {
-            logger.Information("No/Invalid RetainedFileCountLimit provided. Default to 10");
-            retainedFileCountLimit = 10;
-        }
-
-        if (!string.IsNullOrWhiteSpace(ecsPath))
-        {
-            logger.Information("Enable file logging using Elasticsearch Common Schema format. Path: {Path}, size limit: {FileSizeLimitBytes}, retained file count limit: {RetainedFileCountLimit}", ecsPath, fileSizeLimitBytes, retainedFileCountLimit);
-
             config
                 .WriteTo.Logger(lc => lc
                     .Enrich.WithProperty("log_type", "insecure")
@@ -347,36 +277,11 @@ public static class SerilogHelpers
                         options.MaskingOperators.Clear();
                         options.MaskProperties.AddRange(maskProperties);
                     })
-                    .WriteTo.PersistentFile(
-                        formatter: config.ConfigureLoggingWithEcsTextFormatter(serviceProvider),
-                        path: ecsPath,
-                        fileSizeLimitBytes: fileSizeLimitBytes,
-                        rollOnFileSizeLimit: true,
-                        retainedFileCountLimit: retainedFileCountLimit,
-                        preserveLogFilename: true,
-                        shared: true
-                    )
-                    .WriteTo.Console(config.ConfigureLoggingWithEcsTextFormatter(serviceProvider))
+                .WriteTo.Console(config.ConfigureLoggingWithEcsTextFormatter(serviceProvider))
                 );
-        }
-        if (!string.IsNullOrWhiteSpace(ecsSecuredPath))
-        {
-            logger.Information("Enable secured file logging using Elasticsearch Common Schema format. Path: {Path}, size limit: {FileSizeLimitBytes}, retained file count limit: {RetainedFileCountLimit}", ecsSecuredPath, fileSizeLimitBytes, retainedFileCountLimit);
-
             config
-                .WriteTo.Logger(lc => lc
-                    .Enrich.WithProperty("log_type", "secure")
-                    .WriteTo.PersistentFile(
-                        formatter: config.ConfigureSecuredLoggingWithEcsTextFormatter(serviceProvider),
-                        path: ecsSecuredPath,
-                        fileSizeLimitBytes: fileSizeLimitBytes,
-                        rollOnFileSizeLimit: true,
-                        retainedFileCountLimit: retainedFileCountLimit,
-                        preserveLogFilename: true,
-                        shared: true
-                    )
-                    .WriteTo.Console(config.ConfigureLoggingWithEcsTextFormatter(serviceProvider))
+                .WriteTo.Logger(lc => lc.Enrich.WithProperty("log_type", "secure")
+                .WriteTo.Console(config.ConfigureSecuredLoggingWithEcsTextFormatter(serviceProvider))
                 );
-        }
     }
 }
