@@ -59,7 +59,7 @@ public static class SetupAuthenticationHelpers
 
     private static Task LogAuthenticationFailedReason(AuthenticationFailedContext context)
     {
-        context.HttpContext.GetAutorisatieLog().Exceptie = context.Exception;
+        AuthenticatieFoutHandler.HandleAuthenticationFailed(context.HttpContext, context.Exception, context.Options.Authority);
 
         return Task.CompletedTask;
     }

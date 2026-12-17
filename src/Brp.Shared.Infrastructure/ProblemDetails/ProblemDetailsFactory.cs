@@ -39,6 +39,7 @@ public static class ProblemDetailsFactory
             StatusCodes.Status415UnsupportedMediaType => "Media Type wordt niet ondersteund.",
             StatusCodes.Status500InternalServerError => "Internal Server error.",
             StatusCodes.Status502BadGateway => "Bronservice is tijdelijk niet beschikbaar.",
+            StatusCodes.Status503ServiceUnavailable => "Bronservice is tijdelijk niet beschikbaar.",
             _ => null
         };
 
@@ -54,6 +55,7 @@ public static class ProblemDetailsFactory
             StatusCodes.Status415UnsupportedMediaType => StatusCodeIdentifiers.UnsupportedMediaTypeIdentifier,
             StatusCodes.Status500InternalServerError => StatusCodeIdentifiers.InternalServerErrorIdentifier,
             StatusCodes.Status502BadGateway => StatusCodeIdentifiers.ServiceUnavailableIdentifier,
+            StatusCodes.Status503ServiceUnavailable => StatusCodeIdentifiers.ServiceUnavailableIdentifier,
             _ => null
         };
 
