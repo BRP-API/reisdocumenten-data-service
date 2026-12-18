@@ -14,8 +14,6 @@ public class AutorisatieLog
     public string? NietGeautoriseerd { get; set; } = null;
     [JsonPropertyName("niet_geauthentiseerd"), DataMember(Name = "niet_geauthenticeerd")]
     public string? NietGeauthentiseerd { get; set; } = null;
-    [JsonPropertyName("exceptie"), DataMember(Name = "exceptie")]
-    public Exception? Exceptie { get; set; } = null;
     [JsonPropertyName("claims"), DataMember(Name = "claims")]
     public Dictionary<string, string>? Claims { get; set; } = null;
 }
