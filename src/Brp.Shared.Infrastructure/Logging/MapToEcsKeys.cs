@@ -12,6 +12,7 @@ internal static class MapToEcsKeys
 public static class LogConstants
 {
     public const string Autorisatie = "autorisatie";
+    public const string Meldingen = "meldingen";
     public const string Protocollering = "protocollering";
     public const string RequestHeaders = "request.headers";
     public const string ResponseHeaders = "response.headers";

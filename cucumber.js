@@ -97,7 +97,17 @@ module.exports = {
         enable: true
       },
       addAcceptGezagVersionHeader: false,
-      logFileToAssert: './test-data/logs/brp-autorisatie-protocollering.json'
+      logContainerName: 'autorisatie-protocollering',
+      logging: {
+        container: 'autorisatie-protocollering',
+        downstream: {
+          container: 'referentie-api',
+          url: 'http://localhost:5010'
+        },
+        database: {
+          container: 'db'
+        }
+      }
     },
     tags: 'not @skip-verify and not @stap-documentatie and not @deprecated and not @gezag-api and not @data-api'
   }
