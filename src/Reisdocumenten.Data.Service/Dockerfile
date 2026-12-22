@@ -5,13 +5,14 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS base
 # Disable config change monitoring for better container performance
 # See https://github.com/Contrast-Security-OSS/agent-operator/blob/master/docs/public/08-tips.md
 ENV DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false
+# Upgrade OS packages in the runtime image to pick up security fixes not yet in the base image
+RUN apk upgrade --no-cache
 WORKDIR /app
 
 # This stage is used to build the service project
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 ARG BUILD_CONFIGURATION=Release
 ARG TARGETARCH
-RUN apk update && apk upgrade
 WORKDIR /src
 
 COPY ["Reisdocumenten.Data.Service/Reisdocumenten.Data.Service.csproj", "Reisdocumenten.Data.Service/"]
